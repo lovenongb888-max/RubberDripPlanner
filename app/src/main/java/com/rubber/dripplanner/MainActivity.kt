@@ -15,7 +15,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import com.rubber.dripplanner.calculation.IrrigationCalculator
 import com.rubber.dripplanner.calculation.PumpCurve
-import com.rubber.dripplanner.calculation.PumpPoint
 import kotlin.math.ceil
 
 private val Forest = Color(0xFF176B45)
@@ -83,37 +82,144 @@ fun OverviewScreen() {
 
 @Composable
 fun FlowScreen() {
-    var hectares by remember { mutableStateOf("25") }
-    var emitter by remember { mutableStateOf("4") }
+    var area by remember { mutableStateOf("25") }
+    var spacing by remember { mutableStateOf("7 x 3") }
+    var treeCount by remember { mutableStateOf("1905") }
     var treesPerRow by remember { mutableStateOf("67") }
     var rowsOpen by remember { mutableStateOf("10") }
-    var head by remember { mutableStateOf("55") }
-    val result = remember(hectares, emitter, treesPerRow, rowsOpen, head) {
-        val q = emitter.toDoubleOrNull() ?: 4.0
-        val trees = treesPerRow.toIntOrNull() ?: 67
-        val rows = rowsOpen.toIntOrNull() ?: 10
-        val h = head.toDoubleOrNull() ?: 55.0
-        val flow = PumpCurve.interpolate(h)
-        IrrigationCalculator.calculate(rows, trees, q, flow)
+    var emitter by remember { mutableStateOf("4") }
+    var hours by remember { mutableStateOf("4") }
+
+    var pumpModel by remember { mutableStateOf("LEBENFO 4BT12.5/105-192/1500") }
+    var pumpPower by remember { mutableStateOf("1500") }
+    var pumpInstallDepth by remember { mutableStateOf("36") }
+    var dynamicLevel by remember { mutableStateOf("") }
+    var sourceDepth by remember { mutableStateOf("55") }
+    var outletSize by remember { mutableStateOf("2") }
+    var otherLift by remember { mutableStateOf("") }
+    var emitterPressure by remember { mutableStateOf("10") }
+    var frictionLoss by remember { mutableStateOf("") }
+
+    var powerType by remember { mutableStateOf("โซลาร์") }
+    var solarWatts by remember { mutableStateOf("1500") }
+    var controller by remember { mutableStateOf("") }
+    var voltage by remember { mutableStateOf("") }
+    var waterSource by remember { mutableStateOf("บ่อบาดาล") }
+    var deliveryMode by remember { mutableStateOf("สูบตรงเข้าระบบ") }
+    var tankVolume by remember { mutableStateOf("") }
+    var tankHeight by remember { mutableStateOf("") }
+
+    val demand = (rowsOpen.toDoubleOrNull() ?: 0.0) *
+        (treesPerRow.toDoubleOrNull() ?: 0.0) * (emitter.toDoubleOrNull() ?: 0.0) / 60.0
+    val dailyLitres = (treeCount.toDoubleOrNull() ?: 0.0) *
+        (emitter.toDoubleOrNull() ?: 0.0) * (hours.toDoubleOrNull() ?: 0.0)
+    val dynamic = dynamicLevel.toDoubleOrNull()
+    val lift = otherLift.toDoubleOrNull()
+    val pressure = emitterPressure.toDoubleOrNull()
+    val friction = frictionLoss.toDoubleOrNull()
+    val totalHead = if (dynamic != null && lift != null && pressure != null && friction != null)
+        dynamic + lift + pressure + friction else null
+    val pumpFlow = totalHead?.let { if (pumpModel.startsWith("LEBENFO")) PumpCurve.interpolate(it) else null }
+
+    Text("คำนวณระบบสูบน้ำและน้ำหยด", style = MaterialTheme.typography.titleLarge)
+    Text("กรอกข้อมูลจากป้ายอุปกรณ์และค่าที่วัดหน้างาน ระบบจะแยกค่าที่ทราบกับค่าที่ยังต้องสำรวจ")
+
+    FormSection("1. ข้อมูลสวนและการใช้น้ำ") {
+        NumberField("พื้นที่สวน (ไร่)", area) { area = it }
+        NumberField("ระยะปลูก (เมตร)", spacing) { spacing = it }
+        NumberField("จำนวนต้นทั้งหมด (ต้น)", treeCount) { treeCount = it }
+        NumberField("จำนวนต้นต่อแถว (ต้น)", treesPerRow) { treesPerRow = it }
+        NumberField("จำนวนแถวที่เปิดพร้อมกัน (แถว)", rowsOpen) { rowsOpen = it }
+        NumberField("อัตราจ่ายหัวน้ำหยด (ลิตร/ชั่วโมง/หัว)", emitter) { emitter = it }
+        NumberField("เวลาให้น้ำต่อวัน (ชั่วโมง)", hours) { hours = it }
     }
-    Text("คำนวณอัตราการจ่ายน้ำ", style = MaterialTheme.typography.titleLarge)
-    NumberField("พื้นที่ (ไร่)", hectares) { hectares = it }
-    NumberField("อัตราจ่ายหัวน้ำ (ลิตร/ชม.)", emitter) { emitter = it }
-    NumberField("จำนวนต้นต่อแถว (ประมาณ)", treesPerRow) { treesPerRow = it }
-    NumberField("จำนวนแถวที่ต้องการเปิด", rowsOpen) { rowsOpen = it }
-    NumberField("Head รวมที่ใช้ประเมิน (เมตร)", head) { head = it }
-    Card {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("ผลคำนวณเบื้องต้น", style = MaterialTheme.typography.titleMedium)
-            Text("อัตราน้ำปั๊มจากตาราง ณ Head นี้: %.1f ลิตร/นาที".format(result.pumpLpm))
-            Text("ความต้องการน้ำ: %.1f ลิตร/นาที".format(result.requiredLpm))
-            Text("สัดส่วนการใช้กำลังจ่าย: %.1f%%".format(result.demandPercent))
-            Text(if (result.withinCurve) "ปริมาณน้ำอยู่ในกรอบกราฟปั๊มเบื้องต้น" else "ความต้องการสูงกว่าค่ากราฟปั๊ม: ลดจำนวนแถวหรืออัตราจ่าย")
-            Text("ยังไม่ใช่การรับรองแรงดันปลายสาย ต้องคำนวณท่อและวัดจริง")
+
+    FormSection("2. รายละเอียดปั๊มน้ำ") {
+        Text("รุ่นปั๊ม")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = pumpModel.startsWith("LEBENFO"), onClick = { pumpModel = "LEBENFO 4BT12.5/105-192/1500" }, label = { Text("LEBENFO รุ่นเดิม") })
+            FilterChip(selected = pumpModel == "ปั๊มรุ่นอื่น", onClick = { pumpModel = "ปั๊มรุ่นอื่น" }, label = { Text("ปั๊มรุ่นอื่น") })
+        }
+        NumberField("กำลังปั๊มตามป้าย (วัตต์)", pumpPower) { pumpPower = it }
+        NumberField("ความลึกที่ติดตั้งปั๊มจากปากบ่อ (เมตร)", pumpInstallDepth) { pumpInstallDepth = it }
+        NumberField("ระดับน้ำขณะสูบจากปากบ่อ (เมตร) *", dynamicLevel) { dynamicLevel = it }
+        NumberField("ความลึกบ่อ (เมตร)", sourceDepth) { sourceDepth = it }
+        NumberField("ขนาดท่อออกปั๊ม (นิ้ว)", outletSize) { outletSize = it }
+        Text("รุ่นเดิมมีกราฟสมรรถนะจากป้ายอยู่ในแอป ส่วนปั๊มรุ่นอื่นยังต้องเพิ่มกราฟ Q-H ของรุ่นนั้นก่อนคำนวณ")
+    }
+
+    FormSection("3. แหล่งจ่ายไฟ") {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("โซลาร์", "ไฟบ้าน", "โซลาร์ + ไฟบ้าน").forEach { option ->
+                FilterChip(selected = powerType == option, onClick = { powerType = option }, label = { Text(option) })
+            }
+        }
+        NumberField("กำลังแผงโซลาร์รวม (วัตต์)", solarWatts) { solarWatts = it }
+        NumberField("แรงดันไฟฟ้าตามป้าย/ระบบ (โวลต์)", voltage) { voltage = it }
+        NumberField("รุ่นหรือรายละเอียด Controller / Inverter", controller) { controller = it }
+    }
+
+    FormSection("4. แหล่งน้ำและรูปแบบจ่ายน้ำ") {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("บ่อบาดาล", "สระ/คลอง", "ถังเก็บน้ำ").forEach { option ->
+                FilterChip(selected = waterSource == option, onClick = { waterSource = option }, label = { Text(option) })
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("สูบตรงเข้าระบบ", "สูบขึ้นถังพัก").forEach { option ->
+                FilterChip(selected = deliveryMode == option, onClick = { deliveryMode = option }, label = { Text(option) })
+            }
+        }
+        if (deliveryMode == "สูบขึ้นถังพัก") {
+            NumberField("ความจุถังพัก (ลิตร)", tankVolume) { tankVolume = it }
+            NumberField("ความสูงระดับน้ำในถังเหนือพื้นที่ (เมตร)", tankHeight) { tankHeight = it }
+            Text("ถังตั้งพื้นไม่สร้างแรงดันเอง หากแรงโน้มถ่วงไม่พอ ต้องมีปั๊มจ่ายแยก")
         }
     }
-    Text("ตารางสมรรถนะปั๊มจากป้าย", style = MaterialTheme.typography.titleMedium)
-    PumpCurve.points.forEach { Text("Head ${it.headM} ม. : ${it.flowLpm} ลิตร/นาที") }
+
+    FormSection("5. ระดับพื้นที่และการสูญเสียแรงดัน") {
+        NumberField("ความสูงปลายทางเทียบปากบ่อ (เมตร) *", otherLift) { otherLift = it }
+        NumberField("แรงดันที่หัวน้ำหยดต้องการ (เมตรน้ำ) *", emitterPressure) { emitterPressure = it }
+        NumberField("แรงเสียดทานรวมในท่อ/กรอง/วาล์ว (เมตร) *", frictionLoss) { frictionLoss = it }
+        Text("* ต้องกรอกจากการวัดหรือข้อมูลผู้ผลิต ห้ามใช้ความลึกติดตั้งปั๊มแทนระดับน้ำขณะสูบ")
+    }
+
+    FormSection("ผลประเมินเบื้องต้น") {
+        Text("ความต้องการน้ำของแถวที่เปิด: %.1f ลิตร/นาที".format(demand))
+        Text("ปริมาณน้ำต่อวันตามค่าที่กรอก: %.0f ลิตร/วัน".format(dailyLitres))
+        if (totalHead == null) {
+            Text("ยังคำนวณอัตราน้ำจากกราฟปั๊มไม่ได้: กรุณากรอกระดับน้ำขณะสูบ ความสูงปลายทาง แรงดันหัวน้ำหยด และการสูญเสียในระบบ")
+        } else {
+            Text("Head รวมที่ใช้ประเมิน: %.1f เมตร".format(totalHead))
+            if (pumpFlow != null) {
+                Text("อัตราน้ำจากกราฟป้ายปั๊ม ณ Head นี้: %.1f ลิตร/นาที".format(pumpFlow))
+                Text("ความต้องการเทียบกราฟปั๊ม: %.1f%%".format(if (pumpFlow > 0) demand / pumpFlow * 100 else 0.0))
+                Text(if (demand <= pumpFlow) "ปริมาณน้ำตามกราฟเบื้องต้นไม่เกินค่าที่อ่านได้" else "ความต้องการสูงกว่าค่ากราฟปั๊ม: ลดจำนวนแถวหรือแบ่งโซน")
+            } else {
+                Text("ยังไม่มีกราฟสมรรถนะของปั๊มรุ่นนี้ จึงไม่แสดงผลอัตราน้ำที่คาดเดา")
+            }
+        }
+        val watts = pumpPower.toDoubleOrNull()
+        val solar = solarWatts.toDoubleOrNull()
+        if (powerType != "ไฟบ้าน" && watts != null && solar != null) {
+            Text(if (solar >= watts) "กำลังแผงที่กรอกไม่น้อยกว่ากำลังปั๊มตามตัวเลขวัตต์ แต่ยังต้องตรวจ Controller, แรงดัน กระแส และกำลังจริง" else "กำลังแผงที่กรอกต่ำกว่ากำลังปั๊มตามตัวเลขวัตต์ มีความเสี่ยงจ่ายไฟไม่พอ")
+        }
+        Text("ผลนี้เป็นการคัดกรองเบื้องต้น ไม่ใช่การรับรองจุดทำงานจริง ต้องตรวจกราฟปั๊มร่วมกับ System Curve และวัดแรงดัน/อัตราน้ำต้น-ปลายสายก่อนติดตั้ง")
+    }
+
+    Text("ข้อมูลที่ทราบจากโครงการ", style = MaterialTheme.typography.titleMedium)
+    Text("LEBENFO 1,500 W • ท่อออก 2 นิ้ว • ปั๊มติดตั้งลึก 36 ม. • บ่อลึก 55 ม. • แผงโซลาร์ 1,500 W")
+    Text("ระดับน้ำขณะสูบและ Head รวมยังไม่ทราบ จึงไม่ใช้ 36 หรือ 55 เมตรแทน Head จริง")
+}
+
+@Composable
+fun FormSection(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Card {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            content()
+        })
+    }
 }
 
 @Composable
