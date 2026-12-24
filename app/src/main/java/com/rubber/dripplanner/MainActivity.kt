@@ -119,7 +119,7 @@ fun FlowScreen() {
     val friction = frictionLoss.toDoubleOrNull()
     val totalHead = if (dynamic != null && lift != null && pressure != null && friction != null)
         dynamic + lift + pressure + friction else null
-    val pumpFlow = totalHead?.let { if (pumpModel.startsWith("LEBENFO")) PumpCurve.interpolate(it) else null }
+    val pumpFlow = totalHead?.takeIf { it in 1.0..105.0 }?.let { if (pumpModel.startsWith("LEBENFO")) PumpCurve.interpolate(it) else null }
 
     Text("คำนวณระบบสูบน้ำและน้ำหยด", style = MaterialTheme.typography.titleLarge)
     Text("กรอกข้อมูลจากป้ายอุปกรณ์และค่าที่วัดหน้างาน ระบบจะแยกค่าที่ทราบกับค่าที่ยังต้องสำรวจ")
@@ -191,10 +191,12 @@ fun FlowScreen() {
             Text("ยังคำนวณอัตราน้ำจากกราฟปั๊มไม่ได้: กรุณากรอกระดับน้ำขณะสูบ ความสูงปลายทาง แรงดันหัวน้ำหยด และการสูญเสียในระบบ")
         } else {
             Text("Head รวมที่ใช้ประเมิน: %.1f เมตร".format(totalHead))
-            if (pumpFlow != null) {
+            if (pumpModel.startsWith("LEBENFO") && pumpFlow != null) {
                 Text("อัตราน้ำจากกราฟป้ายปั๊ม ณ Head นี้: %.1f ลิตร/นาที".format(pumpFlow))
                 Text("ความต้องการเทียบกราฟปั๊ม: %.1f%%".format(if (pumpFlow > 0) demand / pumpFlow * 100 else 0.0))
                 Text(if (demand <= pumpFlow) "ปริมาณน้ำตามกราฟเบื้องต้นไม่เกินค่าที่อ่านได้" else "ความต้องการสูงกว่าค่ากราฟปั๊ม: ลดจำนวนแถวหรือแบ่งโซน")
+            } else if (pumpModel.startsWith("LEBENFO")) {
+                Text("Head อยู่นอกช่วงกราฟปั๊มที่มี (1–105 เมตร) จึงไม่ประมาณอัตราน้ำ")
             } else {
                 Text("ยังไม่มีกราฟสมรรถนะของปั๊มรุ่นนี้ จึงไม่แสดงผลอัตราน้ำที่คาดเดา")
             }
