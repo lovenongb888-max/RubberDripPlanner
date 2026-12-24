@@ -1,6 +1,16 @@
 package com.rubber.dripplanner
 
 import android.os.Bundle
+import android.Manifest
+import android.content.pm.PackageManager
+import android.location.Location
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationTokenSource
+import androidx.compose.ui.platform.LocalContext
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
@@ -16,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import com.rubber.dripplanner.calculation.IrrigationCalculator
 import com.rubber.dripplanner.calculation.PumpCurve
 import kotlin.math.ceil
+import kotlin.math.*
 
 private val Forest = Color(0xFF176B45)
 
@@ -224,14 +235,167 @@ fun FormSection(title: String, content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
+data class SurveyPoint(val lat: Double, val lon: Double, val kind: String, val label: String)
+
 @Composable
 fun SurveyScreen() {
+    val context = LocalContext.current
+    val fused = remember { LocationServices.getFusedLocationProviderClient(context) }
+    var selectedTool by remember { mutableStateOf("แนวเขตสวน") }
+    var points by remember { mutableStateOf(listOf<SurveyPoint>()) }
+    var status by remember { mutableStateOf("พร้อมสำรวจ — เปิด GPS และอนุญาตตำแหน่งเมื่อระบบถาม") }
+    var busy by remember { mutableStateOf(false) }
+    var closed by remember { mutableStateOf(false) }
+    var areaSqm by remember { mutableStateOf<Double?>(null) }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        val granted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (granted) status = "ได้รับอนุญาตตำแหน่งแล้ว กดบันทึกจุดอีกครั้ง"
+        else status = "ไม่ได้รับอนุญาต GPS กรุณาเปิดสิทธิ์ตำแหน่งในการตั้งค่าแอป"
+    }
+
+    fun hasLocationPermission(): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    fun addCurrentPoint() {
+        if (!hasLocationPermission()) {
+            permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+            return
+        }
+        busy = true
+        status = "กำลังรับพิกัด GPS..."
+        try {
+            fused.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, CancellationTokenSource().token)
+                .addOnSuccessListener { loc: Location? ->
+                    busy = false
+                    if (loc == null) {
+                        status = "ยังรับพิกัดไม่ได้ ตรวจสอบว่าเปิด GPS และอยู่ในพื้นที่โล่ง"
+                    } else {
+                        val kind = selectedTool
+                        val label = when(kind) {
+                            "แนวเขตสวน" -> "หมุดเขต"
+                            "บ่อบาดาล" -> "บ่อบาดาล"
+                            "สระ/คลอง" -> "แหล่งน้ำ"
+                            "ถังพัก" -> "ถังพัก"
+                            "ตำแหน่งปั๊ม" -> "ปั๊ม"
+                            "จุดเริ่มท่อเมน" -> "เริ่มท่อเมน"
+                            else -> kind
+                        }
+                        points = points + SurveyPoint(loc.latitude, loc.longitude, kind, label)
+                        if (kind != "แนวเขตสวน") status = "บันทึกตำแหน่ง $label แล้ว"
+                        else status = "บันทึกหมุดแนวเขตลำดับ ${points.count { it.kind == "แนวเขตสวน" }} แล้ว"
+                    }
+                }.addOnFailureListener { e ->
+                    busy = false
+                    status = "อ่าน GPS ไม่สำเร็จ: ${e.localizedMessage ?: "กรุณาลองใหม่"}"
+                }
+        } catch (e: SecurityException) {
+            busy = false
+            status = "ไม่มีสิทธิ์เข้าถึงตำแหน่ง กรุณาอนุญาต GPS"
+        }
+    }
+
+    fun polygonArea(pointsIn: List<SurveyPoint>): Double {
+        if (pointsIn.size < 3) return 0.0
+        val radius = 6378137.0
+        val lat0 = Math.toRadians(pointsIn.map { it.lat }.average())
+        val xy = pointsIn.map {
+            Pair(radius * Math.toRadians(it.lon) * cos(lat0), radius * Math.toRadians(it.lat))
+        }
+        var sum = 0.0
+        for (i in xy.indices) {
+            val j = (i + 1) % xy.size
+            sum += xy[i].first * xy[j].second - xy[j].first * xy[i].second
+        }
+        return abs(sum) / 2.0
+    }
+
     Text("สำรวจพื้นที่ GPS", style = MaterialTheme.typography.titleLarge)
+    Text("เลือกเครื่องมือด้านล่าง แล้วเดินไปยังจุดจริงเพื่อบันทึกพิกัด")
+    FormSection("เมนูย่อยสำรวจพื้นที่") {
+        val tools = listOf("แนวเขตสวน", "บ่อบาดาล", "สระ/คลอง", "ถังพัก", "ตำแหน่งปั๊ม", "จุดเริ่มท่อเมน")
+        tools.chunked(2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pair.forEach { tool ->
+                    FilterChip(
+                        selected = selectedTool == tool,
+                        onClick = { selectedTool = tool },
+                        label = { Text(tool) }
+                    )
+                }
+            }
+        }
+        Button(onClick = { addCurrentPoint() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Default.MyLocation, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text(if (busy) "กำลังรับพิกัด..." else "บันทึกตำแหน่ง GPS: $selectedTool")
+        }
+        Text(status, color = if (status.contains("ไม่") || status.contains("ไม่ได้")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+    }
+
+    FormSection("จัดการแนวเขตสวน") {
+        val boundaryCount = points.count { it.kind == "แนวเขตสวน" }
+        Text("จำนวนหมุดแนวเขต: $boundaryCount จุด")
+        Button(onClick = {
+            val boundary = points.filter { it.kind == "แนวเขตสวน" }
+            if (boundary.size >= 3) {
+                areaSqm = polygonArea(boundary)
+                closed = true
+                status = "คำนวณพื้นที่จากแนวเขต $boundaryCount จุดแล้ว"
+            } else status = "ต้องบันทึกหมุดแนวเขตอย่างน้อย 3 จุด"
+        }, modifier = Modifier.fillMaxWidth()) {
+            Text("ปิดแนวเขตและคำนวณพื้นที่")
+        }
+        if (closed && areaSqm != null) {
+            Text("พื้นที่ประมาณ %.0f ตร.ม.".format(areaSqm))
+            Text("เท่ากับ %.2f ไร่".format(areaSqm!! / 1600.0))
+            Text("ผลคำนวณจากพิกัด GPS เหมาะสำหรับวางแผนเบื้องต้น ควรตรวจสอบแนวเขตที่ดินจริง")
+        }
+        OutlinedButton(onClick = {
+            points = points.filter { it.kind != "แนวเขตสวน" }
+            closed = false
+            areaSqm = null
+            status = "ล้างหมุดแนวเขตแล้ว"
+        }, modifier = Modifier.fillMaxWidth()) { Text("ล้างหมุดแนวเขต") }
+    }
+
+    FormSection("รายการพิกัดที่บันทึก") {
+        if (points.isEmpty()) Text("ยังไม่มีพิกัด")
+        points.forEachIndexed { index, point ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Column(Modifier.weight(1f)) {
+                    Text("${index + 1}. ${point.label}", style = MaterialTheme.typography.bodyMedium)
+                    Text("%.6f, %.6f".format(point.lat, point.lon), style = MaterialTheme.typography.bodySmall)
+                }
+                IconButton(onClick = {
+                    points = points.toMutableList().also { it.removeAt(index) }
+                    closed = false
+                    areaSqm = null
+                }) { Icon(Icons.Default.Delete, contentDescription = "ลบจุด") }
+            }
+            HorizontalDivider()
+        }
+        OutlinedButton(onClick = {
+            val text = points.joinToString("\n") { "${it.label},${it.lat},${it.lon}" }
+            if (text.isNotBlank()) {
+                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Rubber Drip Planner GPS", text))
+                status = "คัดลอกพิกัดแล้ว"
+            }
+        }, enabled = points.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
+            Text("คัดลอกพิกัดทั้งหมด")
+        }
+    }
+
     Card {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("รุ่นเริ่มต้นนี้เตรียมหน้าสำรวจและสิทธิ์ตำแหน่งไว้แล้ว")
-            Text("ขั้นตอนพัฒนาถัดไป: ปุ่มบันทึกจุด GPS, ปิดรูปหลายเหลี่ยม, คำนวณพื้นที่ และบันทึกจุดบ่อ/ถัง")
-            Text("GPS มือถือใช้กำหนดขอบเขตได้ แต่ไม่ควรใช้ค่าความสูงจาก GPS เพียงอย่างเดียวเพื่อคำนวณแรงดัน")
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("ข้อจำกัดของรุ่นนี้", style = MaterialTheme.typography.titleMedium)
+            Text("การบันทึกพิกัดใช้ GPS มือถือและเก็บไว้ในหน่วยความจำระหว่างเปิดหน้านี้เท่านั้น ยังไม่บันทึกถาวรหรือแสดงแผนที่ภาพถ่ายดาวเทียม")
+            Text("ยังไม่ใช้ค่าความสูงจาก GPS มือถือเพื่อคำนวณแรงดัน ต้องสำรวจระดับด้วยเครื่องมือที่เหมาะสม")
         }
     }
 }
