@@ -43,9 +43,23 @@ fun PlannerApp() {
     var tab by remember { mutableIntStateOf(0) }
     val tabs = listOf("ภาพรวม", "คำนวณน้ำ", "สำรวจพื้นที่", "แบบท่อ")
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Rubber Drip Planner") }) },
+        containerColor = Color(0xFFF3F7F4),
+        topBar = {
+            TopAppBar(
+                title = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Icon(Icons.Default.Forest, contentDescription = null, tint = Forest)
+                        Column {
+                            Text("Rubber Drip Planner", style = MaterialTheme.typography.titleMedium)
+                            Text("วางแผนสวนยาง • จัดการระบบน้ำ", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFFF3F7F4))
+            )
+        },
         bottomBar = {
-            NavigationBar {
+            NavigationBar(containerColor = Color.White) {
                 tabs.forEachIndexed { index, title ->
                     NavigationBarItem(selected = tab == index, onClick = { tab = index },
                         icon = { Icon(
@@ -56,37 +70,92 @@ fun PlannerApp() {
             }
         }
     ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)) {
             when(tab) {
-                0 -> OverviewScreen()
+                0 -> OverviewScreen(onNavigate = { tab = it })
                 1 -> FlowScreen()
                 2 -> SurveyScreen()
                 else -> PipeScreen()
             }
+            Text("DEV • Rubber Drip Planner", modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
 @Composable
-fun OverviewScreen() {
-    Card {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("โครงการสวนยางพารา", style = MaterialTheme.typography.titleLarge)
-            Text("พื้นที่ตั้งต้น 25 ไร่ • ระยะปลูก 7 × 3 เมตร")
-            Text("ประมาณ 1,905 ต้น / 1,905 หัวน้ำหยด")
-            HorizontalDivider()
-            Text("ปั๊ม LEBENFO 4BT12.5/105-192/1500")
-            Text("1,500 W • Outlet 2 นิ้ว • ติดตั้งลึก 36 ม. • บ่อลึก 55 ม.")
-            Text("หมายเหตุ: จำนวนต้นเป็นค่าประมาณ ต้องคำนวณใหม่จากขอบเขตจริง")
+fun OverviewScreen(onNavigate: (Int) -> Unit) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF176B45)),
+        shape = MaterialTheme.shapes.extraLarge
+    ) {
+        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("ระบบจัดการสวนยางพารา", color = Color.White, style = MaterialTheme.typography.headlineSmall)
+            Text("ออกแบบพื้นที่ • คำนวณน้ำ • วางแนวท่อ", color = Color(0xFFD7F2E1))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Default.WaterDrop, contentDescription = null, tint = Color(0xFF8DE0FF))
+                Text("วางแผนระบบน้ำให้เหมาะกับพื้นที่จริง", color = Color.White)
+            }
+            Button(onClick = { onNavigate(2) }, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Forest)) {
+                Icon(Icons.Default.GpsFixed, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text("เริ่มสำรวจพื้นที่")
+            }
         }
     }
-    Card {
-        Column(Modifier.padding(16.dp)) {
-            Text("โหมดออกแบบ", style = MaterialTheme.typography.titleMedium)
-            Text("A. สูบตรงเข้าระบบน้ำหยด")
-            Text("B. สูบขึ้นถังพัก แล้วใช้ปั๊มจ่ายแยก")
-            Text("ทั้งสองโหมดต้องตรวจแรงดันต้นสายและปลายสายก่อนยืนยันจำนวนแถว")
+
+    Text("ข้อมูลโครงการ", style = MaterialTheme.typography.titleLarge)
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        MetricCard("พื้นที่ตั้งต้น", "25", "ไร่", Icons.Default.Landscape, Modifier.weight(1f))
+        MetricCard("จำนวนต้น", "ประมาณ 1,905", "ต้น", Icons.Default.Forest, Modifier.weight(1f))
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        MetricCard("ระยะปลูก", "7 × 3", "เมตร", Icons.Default.Straighten, Modifier.weight(1f))
+        MetricCard("หัวน้ำหยด", "1,905", "หัว (ประมาณ)", Icons.Default.WaterDrop, Modifier.weight(1f))
+    }
+
+    Text("เมนูหลัก", style = MaterialTheme.typography.titleLarge)
+    DashboardMenuCard("คำนวณความต้องการน้ำ", "คำนวณอัตราน้ำ จำนวนแถว และประเมินปั๊ม", Icons.Default.Calculate) { onNavigate(1) }
+    DashboardMenuCard("สำรวจพื้นที่ด้วย GPS", "เก็บหมุดแนวเขต บ่อ ถังพัก และจุดเริ่มท่อเมน", Icons.Default.Map) { onNavigate(2) }
+    DashboardMenuCard("ออกแบบระบบท่อ", "ดูผังการจ่ายน้ำ อุปกรณ์ และการแบ่งโซน", Icons.Default.AccountTree) { onNavigate(3) }
+
+    FormSection("ข้อมูลอุปกรณ์ที่ทราบ") {
+        Text("ปั๊ม LEBENFO 4BT12.5/105-192/1500")
+        Text("กำลัง 1,500 W • ท่อออก 2 นิ้ว • ติดตั้งลึก 36 ม.")
+        Text("ความลึกบ่อ 55 ม. • แผงโซลาร์ 1,500 W")
+        Text("ข้อมูลระดับน้ำขณะสูบและระดับพื้นที่ยังต้องสำรวจ")
+    }
+    FormSection("รูปแบบการจ่ายน้ำ") {
+        Text("A  สูบจากบ่อเข้าระบบน้ำหยดโดยตรง")
+        Text("B  สูบขึ้นถังพัก แล้วใช้ปั๊มจ่ายแยก")
+        Text("ต้องตรวจแรงดันและอัตราการไหลทั้งต้นสายและปลายสายก่อนใช้งานจริง")
+    }
+}
+
+@Composable
+fun MetricCard(title: String, value: String, unit: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier = Modifier) {
+    Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Icon(icon, contentDescription = null, tint = Forest)
+            Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.titleMedium, color = Forest)
+            Text(unit, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+fun DashboardMenuCard(title: String, detail: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    Card(onClick = onClick, colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Surface(shape = MaterialTheme.shapes.large, color = Color(0xFFE5F3E9)) {
+                Icon(icon, contentDescription = null, modifier = Modifier.padding(12.dp), tint = Forest)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Forest)
         }
     }
 }
@@ -402,14 +471,89 @@ fun SurveyScreen() {
 
 @Composable
 fun PipeScreen() {
-    Text("รูปแบบระบบท่อ", style = MaterialTheme.typography.titleLarge)
-    Card {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("โหมด A: บ่อ → เช็ควาล์ว → กรอง → เกจ → เมน → วาล์วโซน → ท่อแถว")
-            Text("โหมด B: บ่อ → ถังพัก/ลูกลอย → ปั๊มจ่ายแยก → กรอง → เมน → วาล์วโซน → ท่อแถว")
-            Text("แอร์วาล์ว: จุดสูงที่มีโอกาสสะสมอากาศ")
-            Text("วาล์วระบาย/ล้าง: จุดต่ำและปลายท่อที่ออกแบบให้ระบายได้")
-            Text("ขนาดท่อและตำแหน่งอุปกรณ์ยังต้องรอพิกัด ความสูง ระยะจริง และสเปกหัวน้ำหยด")
+    var mode by remember { mutableStateOf("สูบตรงเข้าระบบ") }
+    var selectedZone by remember { mutableIntStateOf(1) }
+    Text("ออกแบบระบบท่อ", style = MaterialTheme.typography.headlineSmall)
+    Text("เลือกแนวทางจ่ายน้ำและตรวจสอบองค์ประกอบก่อนกำหนดขนาดท่อจริง")
+
+    FormSection("รูปแบบระบบจ่ายน้ำ") {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = mode == "สูบตรงเข้าระบบ", onClick = { mode = "สูบตรงเข้าระบบ" }, label = { Text("แบบ A • สูบตรง") })
+            FilterChip(selected = mode == "สูบผ่านถังพัก", onClick = { mode = "สูบผ่านถังพัก" }, label = { Text("แบบ B • ถังพัก") })
+        }
+        if (mode == "สูบตรงเข้าระบบ") {
+            PipeStep(1, "บ่อบาดาล", "ปั๊มจุ่มส่งน้ำขึ้นจากบ่อ")
+            PipeStep(2, "เช็ควาล์ว + เกจแรงดัน", "ป้องกันน้ำย้อนและตรวจแรงดัน")
+            PipeStep(3, "ชุดกรอง", "กรองตะกอนก่อนเข้าระบบน้ำหยด")
+            PipeStep(4, "ท่อเมน → ท่อรอง", "ส่งน้ำไปยังแต่ละโซน")
+            PipeStep(5, "วาล์วโซน → ท่อย่อย", "ควบคุมการให้น้ำแยกพื้นที่")
+        } else {
+            PipeStep(1, "บ่อบาดาล → ถังพัก", "ปั๊มบ่อเติมน้ำและควบคุมลูกลอย")
+            PipeStep(2, "ถังพัก", "สำรองปริมาณน้ำตามรอบการให้น้ำ")
+            PipeStep(3, "ปั๊มจ่ายแยก + กรอง", "สร้างแรงดันและกรองก่อนเข้าระบบ")
+            PipeStep(4, "ท่อเมน → ท่อรอง", "กระจายน้ำไปยังโซน")
+            PipeStep(5, "วาล์วโซน → ท่อย่อย", "ควบคุมแต่ละแถว")
+        }
+    }
+
+    FormSection("อุปกรณ์ที่ควรมีในระบบ") {
+        EquipmentRow(Icons.Default.FilterAlt, "ชุดกรอง", "เลือกชนิดและความละเอียดตามหัวน้ำหยด")
+        EquipmentRow(Icons.Default.Speed, "เกจวัดแรงดัน", "ติดตั้งก่อนและหลังชุดกรอง/จุดตรวจสำคัญ")
+        EquipmentRow(Icons.Default.Air, "แอร์วาล์ว", "บริเวณจุดสูงเพื่อระบายอากาศ")
+        EquipmentRow(Icons.Default.Valve, "วาล์วแยกโซน", "ปิด–เปิดและแบ่งพื้นที่ให้น้ำ")
+        EquipmentRow(Icons.Default.Water, "วาล์วล้างปลายท่อ", "ล้างตะกอนที่ปลายท่อย่อย")
+        EquipmentRow(Icons.Default.Build, "ข้อต่อและจุดซ่อม", "เผื่อจุดถอดล้างและบำรุงรักษา")
+    }
+
+    FormSection("ตัวอย่างการแบ่งโซน") {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            (1..4).forEach { zone ->
+                FilterChip(selected = selectedZone == zone, onClick = { selectedZone = zone }, label = { Text("โซน $zone") })
+            }
+        }
+        Text("โซน $selectedZone")
+        Text("กำหนดจำนวนแถวและต้นต่อแถวของโซนนี้ในหน้าคำนวณน้ำ ก่อนเลือกขนาดท่อ")
+        Text("แนวทาง: เปิดทีละโซนก่อน แล้วเพิ่มจำนวนโซนพร้อมกันเมื่อผลวัดแรงดันและอัตราน้ำยืนยัน")
+    }
+
+    FormSection("รายการตรวจสอบก่อนติดตั้ง") {
+        listOf(
+            "วัดระดับน้ำขณะปั๊มทำงาน",
+            "วัดระดับสูง–ต่ำของพื้นที่และแนวท่อ",
+            "ทราบอัตราการไหลและแรงดันที่ต้นสาย/ปลายสาย",
+            "ตรวจสเปกแรงดันใช้งานของหัวน้ำหยด",
+            "คำนวณการสูญเสียแรงดันในท่อ กรอง และวาล์ว",
+            "ติดตั้งจุดล้างท่อและวาล์วแยกซ่อมบำรุง"
+        ).forEach { item ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Default.CheckCircleOutline, contentDescription = null, tint = Forest)
+                Text(item, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+    Text("หมายเหตุ: หน้านี้เป็นผังแนวคิด ยังไม่ระบุขนาดท่อหรือจำนวนแถวที่เปิดพร้อมกันจนกว่าจะมีระยะจริงและผลวัดแรงดัน")
+}
+
+@Composable
+fun PipeStep(number: Int, title: String, detail: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Surface(shape = MaterialTheme.shapes.large, color = Color(0xFFE5F3E9)) {
+            Text(number.toString(), modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp), color = Forest)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+fun EquipmentRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, detail: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Icon(icon, contentDescription = null, tint = Forest)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
