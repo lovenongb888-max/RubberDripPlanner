@@ -311,7 +311,36 @@ fun SurveyScreen() {
     val context = LocalContext.current
     val fused = remember { LocationServices.getFusedLocationProviderClient(context) }
     var selectedTool by remember { mutableStateOf("แนวเขตสวน") }
-    var points by remember { mutableStateOf(listOf<SurveyPoint>()) }
+    var points by remember { mutableStateOf(listOf(
+        SurveyPoint(17.4729267, 101.9243667, "แนวเขตสวน", "หมุดเขต 1"),
+        SurveyPoint(17.4726486, 101.9233806, "แนวเขตสวน", "หมุดเขต 2"),
+        SurveyPoint(17.4717381, 101.9234067, "แนวเขตสวน", "หมุดเขต 3"),
+        SurveyPoint(17.4715767, 101.9234832, "แนวเขตสวน", "หมุดเขต 4"),
+        SurveyPoint(17.4713663, 101.9248427, "แนวเขตสวน", "หมุดเขต 5"),
+        SurveyPoint(17.471365, 101.9248517, "แนวเขตสวน", "หมุดเขต 6"),
+        SurveyPoint(17.4718727, 101.9250209, "แนวเขตสวน", "หมุดเขต 7"),
+        SurveyPoint(17.47189, 101.9250267, "แนวเขตสวน", "หมุดเขต 8"),
+        SurveyPoint(17.4719083, 101.92507, "แนวเขตสวน", "หมุดเขต 9"),
+        SurveyPoint(17.4719083, 101.92507, "แนวเขตสวน", "หมุดเขต 10"),
+        SurveyPoint(17.4712734, 101.9253195, "แนวเขตสวน", "หมุดเขต 11"),
+        SurveyPoint(17.4712734, 101.9253195, "แนวเขตสวน", "หมุดเขต 12"),
+        SurveyPoint(17.4712467, 101.92533, "แนวเขตสวน", "หมุดเขต 13"),
+        SurveyPoint(17.4712785, 101.9257183, "แนวเขตสวน", "หมุดเขต 14"),
+        SurveyPoint(17.4712785, 101.9257183, "แนวเขตสวน", "หมุดเขต 15"),
+        SurveyPoint(17.4712446, 101.9262384, "แนวเขตสวน", "หมุดเขต 16"),
+        SurveyPoint(17.4712587, 101.9262434, "แนวเขตสวน", "หมุดเขต 17"),
+        SurveyPoint(17.471269, 101.9262397, "แนวเขตสวน", "หมุดเขต 18"),
+        SurveyPoint(17.471269, 101.9262397, "แนวเขตสวน", "หมุดเขต 19"),
+        SurveyPoint(17.4725477, 101.9258422, "แนวเขตสวน", "หมุดเขต 20"),
+        SurveyPoint(17.47257, 101.925835, "แนวเขตสวน", "หมุดเขต 21"),
+        SurveyPoint(17.47257, 101.925835, "แนวเขตสวน", "หมุดเขต 22"),
+        SurveyPoint(17.4730067, 101.9255233, "แนวเขตสวน", "หมุดเขต 23"),
+        SurveyPoint(17.4730083, 101.925515, "แนวเขตสวน", "หมุดเขต 24"),
+        SurveyPoint(17.4730083, 101.925515, "แนวเขตสวน", "หมุดเขต 25"),
+        SurveyPoint(17.4727749, 101.9242891, "แนวเขตสวน", "หมุดเขต 26"),
+        SurveyPoint(17.4731823, 101.9244047, "บ่อบาดาล", "บ่อบาดาล"),
+        SurveyPoint(17.4731823, 101.9244047, "ตำแหน่งปั๊ม", "ปั๊ม")
+    )) }
     var status by remember { mutableStateOf("พร้อมสำรวจ — เปิด GPS และอนุญาตตำแหน่งเมื่อระบบถาม") }
     var busy by remember { mutableStateOf(false) }
     var closed by remember { mutableStateOf(false) }
@@ -385,6 +414,13 @@ fun SurveyScreen() {
 
     Text("สำรวจพื้นที่ GPS", style = MaterialTheme.typography.titleLarge)
     Text("เลือกเครื่องมือด้านล่าง แล้วเดินไปยังจุดจริงเพื่อบันทึกพิกัด")
+    FormSection("แผนผังแปลงสวน — พิกัดนำเข้า") {
+        Text("แนวเขตจากข้อมูลที่ส่งมา • 26 จุดตามลำดับสำรวจ")
+        BoundaryMapPreview(points.filter { it.kind == "แนวเขตสวน" }, 17.4731823, 101.9244047)
+        Text("จุดสีเขียว = หมุดเขต  •  จุดสีส้ม = บ่อบาดาล/ปั๊ม", style = MaterialTheme.typography.labelSmall)
+        Text("บ่อบาดาลและปั๊มอยู่พิกัดเดียวกัน: 17.4731823, 101.9244047", style = MaterialTheme.typography.bodySmall)
+        Text("ภาพฉายจากพิกัด GPS ไม่ใช่ภาพถ่ายดาวเทียม", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
     FormSection("เมนูย่อยสำรวจพื้นที่") {
         val tools = listOf("แนวเขตสวน", "บ่อบาดาล", "สระ/คลอง", "ถังพัก", "ตำแหน่งปั๊ม", "จุดเริ่มท่อเมน")
         tools.chunked(2).forEach { pair ->
@@ -466,6 +502,45 @@ fun SurveyScreen() {
             Text("การบันทึกพิกัดใช้ GPS มือถือและเก็บไว้ในหน่วยความจำระหว่างเปิดหน้านี้เท่านั้น ยังไม่บันทึกถาวรหรือแสดงแผนที่ภาพถ่ายดาวเทียม")
             Text("ยังไม่ใช้ค่าความสูงจาก GPS มือถือเพื่อคำนวณแรงดัน ต้องสำรวจระดับด้วยเครื่องมือที่เหมาะสม")
         }
+    }
+}
+
+
+@Composable
+fun BoundaryMapPreview(boundary: List<SurveyPoint>, wellLat: Double, wellLon: Double) {
+    val valid = boundary.distinctBy { Pair(it.lat, it.lon) }
+    if (valid.size < 3) { Text("ต้องมีอย่างน้อย 3 จุดเพื่อแสดงแนวเขต"); return }
+    val lat0 = Math.toRadians(valid.map { it.lat }.average())
+    val xy = valid.map { Pair(6378137.0 * Math.toRadians(it.lon) * cos(lat0), 6378137.0 * Math.toRadians(it.lat)) }
+    val well = Pair(6378137.0 * Math.toRadians(wellLon) * cos(lat0), 6378137.0 * Math.toRadians(wellLat))
+    val minX = min(xy.minOf { it.first }, well.first)
+    val maxX = max(xy.maxOf { it.first }, well.first)
+    val minY = min(xy.minOf { it.second }, well.second)
+    val maxY = max(xy.maxOf { it.second }, well.second)
+    val spanX = (maxX - minX).coerceAtLeast(1.0)
+    val spanY = (maxY - minY).coerceAtLeast(1.0)
+    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(260.dp)) {
+        val pad = 24.dp.toPx()
+        val scale = min((size.width - pad * 2) / spanX.toFloat(), (size.height - pad * 2) / spanY.toFloat())
+        val drawW = spanX.toFloat() * scale
+        val drawH = spanY.toFloat() * scale
+        val left = (size.width - drawW) / 2f
+        val top = (size.height - drawH) / 2f
+        fun project(p: Pair<Double, Double>) = androidx.compose.ui.geometry.Offset(
+            left + ((p.first - minX) * scale).toFloat(),
+            top + (drawH - ((p.second - minY) * scale).toFloat())
+        )
+        val path = androidx.compose.ui.graphics.Path()
+        xy.forEachIndexed { index, p ->
+            val point = project(p)
+            if (index == 0) path.moveTo(point.x, point.y) else path.lineTo(point.x, point.y)
+        }
+        path.close()
+        drawPath(path, color = Color(0xFFB8DEC5))
+        drawPath(path, color = Forest, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx()))
+        xy.forEach { drawCircle(Color(0xFF176B45), 4.dp.toPx(), project(it)) }
+        drawCircle(Color(0xFFE07820), 8.dp.toPx(), project(well))
+        drawCircle(Color.White, 3.dp.toPx(), project(well))
     }
 }
 
