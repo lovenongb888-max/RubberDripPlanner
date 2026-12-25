@@ -397,11 +397,35 @@ fun SurveyScreen() {
         }
     }
 
+    // เก็บหมุดต้นฉบับทั้งหมดไว้ แต่ตัดเฉพาะจุดซ้ำติดกันในชุดคำนวณพื้นที่
+    // ระยะ 5 ซม. ใช้ตรวจพิกัดซ้ำจากการนำเข้าหรือการกดบันทึกซ้ำ ไม่ตัดมุมที่อยู่ใกล้กันจริง
+    fun cleanBoundaryPoints(pointsIn: List<SurveyPoint>): List<SurveyPoint> {
+        if (pointsIn.isEmpty()) return emptyList()
+        val cleaned = mutableListOf<SurveyPoint>()
+        pointsIn.forEach { point ->
+            val previous = cleaned.lastOrNull()
+            if (previous == null) {
+                cleaned.add(point)
+            } else {
+                val result = FloatArray(1)
+                Location.distanceBetween(previous.lat, previous.lon, point.lat, point.lon, result)
+                if (result[0] >= 0.05f) cleaned.add(point)
+            }
+        }
+        if (cleaned.size > 1) {
+            val result = FloatArray(1)
+            Location.distanceBetween(cleaned.last().lat, cleaned.last().lon, cleaned.first().lat, cleaned.first().lon, result)
+            if (result[0] < 0.05f) cleaned.removeAt(cleaned.lastIndex)
+        }
+        return cleaned
+    }
+
     fun polygonArea(pointsIn: List<SurveyPoint>): Double {
-        if (pointsIn.size < 3) return 0.0
+        val vertices = cleanBoundaryPoints(pointsIn)
+        if (vertices.size < 3) return 0.0
         val radius = 6378137.0
-        val lat0 = Math.toRadians(pointsIn.map { it.lat }.average())
-        val xy = pointsIn.map {
+        val lat0 = Math.toRadians(vertices.map { it.lat }.average())
+        val xy = vertices.map {
             Pair(radius * Math.toRadians(it.lon) * cos(lat0), radius * Math.toRadians(it.lat))
         }
         var sum = 0.0
@@ -447,11 +471,17 @@ fun SurveyScreen() {
         Text("จำนวนหมุดแนวเขต: $boundaryCount จุด")
         Button(onClick = {
             val boundary = points.filter { it.kind == "แนวเขตสวน" }
-            if (boundary.size >= 3) {
+            val calculationVertices = cleanBoundaryPoints(boundary)
+            if (calculationVertices.size >= 3) {
                 areaSqm = polygonArea(boundary)
                 closed = true
-                status = "คำนวณพื้นที่จากแนวเขต $boundaryCount จุดแล้ว"
-            } else status = "ต้องบันทึกหมุดแนวเขตอย่างน้อย 3 จุด"
+                val removedDuplicates = boundary.size - calculationVertices.size
+                status = "คำนวณจากหมุด $boundaryCount จุด ใช้คำนวณ ${calculationVertices.size} จุด และไม่นับพิกัดซ้ำ ${removedDuplicates} จุด"
+            } else {
+                closed = false
+                areaSqm = null
+                status = "ต้องมีหมุดที่ไม่ซ้ำกันอย่างน้อย 3 จุด จึงคำนวณพื้นที่ได้"
+            }
         }, modifier = Modifier.fillMaxWidth()) {
             Text("ปิดแนวเขตและคำนวณพื้นที่")
         }
@@ -575,7 +605,7 @@ fun PipeScreen() {
         EquipmentRow(Icons.Default.FilterAlt, "ชุดกรอง", "เลือกชนิดและความละเอียดตามหัวน้ำหยด")
         EquipmentRow(Icons.Default.Speed, "เกจวัดแรงดัน", "ติดตั้งก่อนและหลังชุดกรอง/จุดตรวจสำคัญ")
         EquipmentRow(Icons.Default.Air, "แอร์วาล์ว", "บริเวณจุดสูงเพื่อระบายอากาศ")
-        EquipmentRow(Icons.Default.Valve, "วาล์วแยกโซน", "ปิด–เปิดและแบ่งพื้นที่ให้น้ำ")
+        EquipmentRow(Icons.Default.Tune, "วาล์วแยกโซน", "ปิด–เปิดและแบ่งพื้นที่ให้น้ำ")
         EquipmentRow(Icons.Default.Water, "วาล์วล้างปลายท่อ", "ล้างตะกอนที่ปลายท่อย่อย")
         EquipmentRow(Icons.Default.Build, "ข้อต่อและจุดซ่อม", "เผื่อจุดถอดล้างและบำรุงรักษา")
     }
