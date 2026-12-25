@@ -338,7 +338,7 @@ fun SurveyScreen() {
         SurveyPoint(17.4730083, 101.925515, "แนวเขตสวน", "หมุดเขต 24"),
         SurveyPoint(17.4730083, 101.925515, "แนวเขตสวน", "หมุดเขต 25"),
         SurveyPoint(17.4727749, 101.9242891, "แนวเขตสวน", "หมุดเขต 26"),
-        SurveyPoint(17.4731823, 101.9244047, "บ่อบาดาล", "บ่อบาดาล"),
+        SurveyPoint(17.4726803, 101.9243241, "บ่อบาดาล", "บ่อบาดาล"),
         SurveyPoint(17.4731823, 101.9244047, "ตำแหน่งปั๊ม", "ปั๊ม")
     )) }
     var status by remember { mutableStateOf("พร้อมสำรวจ — เปิด GPS และอนุญาตตำแหน่งเมื่อระบบถาม") }
@@ -440,9 +440,10 @@ fun SurveyScreen() {
     Text("เลือกเครื่องมือด้านล่าง แล้วเดินไปยังจุดจริงเพื่อบันทึกพิกัด")
     FormSection("แผนผังแปลงสวน — พิกัดนำเข้า") {
         Text("แนวเขตจากข้อมูลที่ส่งมา • 26 จุดตามลำดับสำรวจ")
-        BoundaryMapPreview(points.filter { it.kind == "แนวเขตสวน" }, 17.4731823, 101.9244047)
-        Text("จุดสีเขียว = หมุดเขต  •  จุดสีส้ม = บ่อบาดาล/ปั๊ม", style = MaterialTheme.typography.labelSmall)
-        Text("บ่อบาดาลและปั๊มอยู่พิกัดเดียวกัน: 17.4731823, 101.9244047", style = MaterialTheme.typography.bodySmall)
+        BoundaryMapPreview(points.filter { it.kind == "แนวเขตสวน" }, 17.4726803, 101.9243241, 17.4731823, 101.9244047)
+        Text("จุดสีเขียว = หมุดเขต  •  สีส้ม = บ่อบาดาล  •  สีน้ำเงิน = ปั๊ม", style = MaterialTheme.typography.labelSmall)
+        Text("บ่อบาดาล: 17.4726803, 101.9243241", style = MaterialTheme.typography.bodySmall)
+        Text("ตำแหน่งปั๊ม (คงพิกัดเดิม): 17.4731823, 101.9244047", style = MaterialTheme.typography.bodySmall)
         Text("ภาพฉายจากพิกัด GPS ไม่ใช่ภาพถ่ายดาวเทียม", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     FormSection("เมนูย่อยสำรวจพื้นที่") {
@@ -537,16 +538,18 @@ fun SurveyScreen() {
 
 
 @Composable
-fun BoundaryMapPreview(boundary: List<SurveyPoint>, wellLat: Double, wellLon: Double) {
+fun BoundaryMapPreview(boundary: List<SurveyPoint>, wellLat: Double, wellLon: Double, pumpLat: Double, pumpLon: Double) {
     val valid = boundary.distinctBy { Pair(it.lat, it.lon) }
     if (valid.size < 3) { Text("ต้องมีอย่างน้อย 3 จุดเพื่อแสดงแนวเขต"); return }
     val lat0 = Math.toRadians(valid.map { it.lat }.average())
     val xy = valid.map { Pair(6378137.0 * Math.toRadians(it.lon) * cos(lat0), 6378137.0 * Math.toRadians(it.lat)) }
     val well = Pair(6378137.0 * Math.toRadians(wellLon) * cos(lat0), 6378137.0 * Math.toRadians(wellLat))
-    val minX = min(xy.minOf { it.first }, well.first)
-    val maxX = max(xy.maxOf { it.first }, well.first)
-    val minY = min(xy.minOf { it.second }, well.second)
-    val maxY = max(xy.maxOf { it.second }, well.second)
+    val pump = Pair(6378137.0 * Math.toRadians(pumpLon) * cos(lat0), 6378137.0 * Math.toRadians(pumpLat))
+    val allPoints = xy + listOf(well, pump)
+    val minX = allPoints.minOf { it.first }
+    val maxX = allPoints.maxOf { it.first }
+    val minY = allPoints.minOf { it.second }
+    val maxY = allPoints.maxOf { it.second }
     val spanX = (maxX - minX).coerceAtLeast(1.0)
     val spanY = (maxY - minY).coerceAtLeast(1.0)
     androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(260.dp)) {
@@ -571,6 +574,8 @@ fun BoundaryMapPreview(boundary: List<SurveyPoint>, wellLat: Double, wellLon: Do
         xy.forEach { drawCircle(Color(0xFF176B45), 4.dp.toPx(), project(it)) }
         drawCircle(Color(0xFFE07820), 8.dp.toPx(), project(well))
         drawCircle(Color.White, 3.dp.toPx(), project(well))
+        drawCircle(Color(0xFF1976D2), 8.dp.toPx(), project(pump))
+        drawCircle(Color.White, 3.dp.toPx(), project(pump))
     }
 }
 
